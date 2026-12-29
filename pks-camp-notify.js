@@ -187,7 +187,8 @@ function hhmm(epoch) {
     return pad(d.getHours()) + ":" + pad(d.getMinutes());
 }
 
-function buildNotice(decoded) {
+function buildNotice(decoded, headers) {
+    var serverNow = parseInt(header(headers, "x-posl-s-time"), 10) || Math.floor(Date.now() / 1000);
     // poklt: items already produced and waiting to be tapped in camp.
     var poklt = decoded.poklt || {};
     var agg = {};
@@ -212,27 +213,41 @@ function buildNotice(decoded) {
     for (var k in agg) {
         if (Object.prototype.hasOwnProperty.call(agg, k)) groups[agg[k].typ === 3 ? 0 : 1].push(agg[k]);
     }
-    var lines = [];
     for (var g = 0; g < 2; g++) {
-        if (!groups[g].length) continue;
         groups[g].sort(function (a, b) { return b.num - a.num; });
-        var parts = groups[g].map(function (x) { return x.label + "×" + x.num; });
-        lines.push((g === 0 ? "🍇 " : "🥕 ") + parts.join(" · "));
     }
-    // sppick: special pickup / main skill waiting to fire or be collected.
+    var dropLines = [];
+    for (var g2 = 0; g2 < 2; g2++) {
+        if (!groups[g2].length) continue;
+        dropLines.push((g2 === 0 ? "🍇 " : "🥕 ") + groups[g2].map(function (x) { return x.label + "×" + x.num; }).join(" · "));
+    }
+    var dropSummary = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
+
+    // sppick: single pending main-skill event with fire time and skill rewards.
     var sp = decoded.sppick || null;
     var spItems = (sp && sp.items) || [];
     if (sp && (spItems.length || sp.time)) {
-        var when = sp.time ? " " + hhmm(sp.time) : "";
-        var detail = spItems.length ? "：" + spItems.map(itemName).join("、") : "";
-        lines.push("⚡ 技能待发动" + when + detail);
-    } else {
-        lines.push("⚡ 暂无技能待发动");
+        var mins = sp.time ? Math.round((sp.time - serverNow) / 60) : null;
+        var state = mins == null ? "时间未知" : (mins > 1 ? "约 " + mins + " 分钟后" : (mins < -1 ? "已就绪待领取" : "即将"));
+        var when = sp.time ? hhmm(sp.time) + "（" + state + "）" : state;
+        var title = mins != null && mins < -1 ? "⚡ 技能已就绪" : "⚡ 技能待发动";
+        var subtitle = "技能产出 " + spItems.length + " 项 · " + when;
+        var lines = spItems.length ? [spItems.map(itemName).join("、")] : ["技能产出待结算"];
+        lines.push("🍎 当前待领取：" + dropSummary);
+        return {
+            title: title,
+            subtitle: subtitle,
+            content: lines.join("\n"),
+            signature: "skill|" + JSON.stringify(sp) + "|" + JSON.stringify(agg)
+        };
     }
-    if (!readyHelpers && !spItems.length) return null;
-    var subtitle = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
-    var signature = JSON.stringify(agg) + "|" + JSON.stringify(sp || null);
-    return { title: "🍎 营地当前产出", subtitle: subtitle, content: lines.join("\n"), signature: signature };
+    if (!readyHelpers) return null;
+    return {
+        title: "🍎 营地当前产出",
+        subtitle: dropSummary,
+        content: dropLines.concat(["⚡ 暂无技能待发动"]).join("\n"),
+        signature: "drop|" + JSON.stringify(agg)
+    };
 }
 
 function handleResponse() {
@@ -251,7 +266,7 @@ function handleResponse() {
         var sid = reqBody.sid;
         if (!token || !sid) return;
         var decoded = decodePickupResponse(body, headers, sid, token);
-        var notice = buildNotice(decoded);
+        var notice = buildNotice(decoded, headers);
         if (!notice) return;
         var last = null;
         try { last = JSON.parse($persistentStore.read(LAST_KEY) || "null"); } catch (e2) {}
