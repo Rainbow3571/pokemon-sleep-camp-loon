@@ -1,6 +1,7 @@
 #!name = Pokémon Sleep 营地当前产出
 #!desc = 不点宝可梦即可通过 iOS 通知查看营地当前已产出的树果、食材与待发动技能（只读解密）
 #!author = WorkBuddy
+#!icon = https://cdn.jsdelivr.net/gh/Rainbow3571/pokemon-sleep-camp-loon@f064e33d1cf5679c42d02392c16b3ad9b117dca1/icon.png
 #!tag = 宝可梦睡眠
 
 # 需要 Loon Build >= 988（$crypto.aes.decrypt / $utils.ungzip）
