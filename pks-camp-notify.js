@@ -3,9 +3,11 @@
 // 只读解密 api.sleep.pokemon.co.jp 的响应，不修改任何请求或响应，不上传数据。
 // poklt = 当前已产出待领取的树果/食材；sppick = 服务器给出的技能结算记录与标记时间。
 // 需要 Loon Build >= 988（$crypto.aes.decrypt / $utils.ungzip）。
-// 触发路由：/auth/get-token、/auth/login（缓存 token）与 /api/support/pickup（发通知）。
+// 触发路由：/auth/get-token、/auth/login（缓存 token/sid）、
+// /api/support/pickup 请求侧（缓存请求体中的 sid）与响应侧（解密并发通知）。
 
 var TOKEN_KEY = "pks_camp_token_v1";
+var SID_KEY = "pks_camp_sid_v1";
 var LAST_KEY = "pks_camp_signature_v1";
 
 var BERRIES = {
@@ -247,26 +249,48 @@ function buildNotice(decoded, headers) {
     };
 }
 
-function handleResponse() {
+function parseJsonSafe(text) {
+    if (!text) return null;
+    try { return JSON.parse(text); } catch (e) { return null; }
+}
+
+function handle() {
     try {
         var url = $request.url || "";
+        // http-request 阶段 $response 为 undefined：此时把请求体里的 sid 持久化，
+        // 避免 http-response 阶段读不到 $request.body 导致解密失败。
+        if (!$response) {
+            if (url.indexOf("/api/support/pickup") !== -1) {
+                var reqBody = parseJsonSafe($request.body);
+                if (reqBody && reqBody.sid) $persistentStore.write(String(reqBody.sid), SID_KEY);
+                console.log("pks-camp-notify: request sid=" + (reqBody && reqBody.sid ? "ok" : "missing"));
+            }
+            return;
+        }
         var headers = $response.headers || {};
-        var body = JSON.parse($response.body);
+        var body = parseJsonSafe($response.body);
+        if (!body) return;
         if (url.indexOf("/auth/get-token") !== -1 || url.indexOf("/auth/login") !== -1) {
             var auth = decodeTokenResponse(body, headers);
             if (auth && auth.token) $persistentStore.write(auth.token, TOKEN_KEY);
+            if (auth && auth.sid) $persistentStore.write(String(auth.sid), SID_KEY);
+            console.log("pks-camp-notify: auth token=" + (auth && auth.token ? "ok" : "missing") +
+                " sid=" + (auth && auth.sid ? "ok" : "missing"));
             return;
         }
         if (url.indexOf("/api/support/pickup") === -1) return;
         var token = $persistentStore.read(TOKEN_KEY);
-        var reqBody = $request.body ? JSON.parse($request.body) : {};
-        var sid = reqBody.sid;
-        if (!token || !sid) return;
+        var pickupReq = parseJsonSafe($request.body);
+        var sid = (pickupReq && pickupReq.sid) || $persistentStore.read(SID_KEY);
+        if (!token || !sid) {
+            console.log("pks-camp-notify: skip pickup, token=" + (token ? "ok" : "missing") +
+                " sid=" + (sid ? "ok" : "missing"));
+            return;
+        }
         var decoded = decodePickupResponse(body, headers, sid, token);
         var notice = buildNotice(decoded, headers);
         if (!notice) return;
-        var last = null;
-        try { last = JSON.parse($persistentStore.read(LAST_KEY) || "null"); } catch (e2) {}
+        var last = parseJsonSafe($persistentStore.read(LAST_KEY));
         if (last && last.sig === notice.signature && Date.now() - last.at < 60000) return;
         $persistentStore.write(JSON.stringify({ sig: notice.signature, at: Date.now() }), LAST_KEY);
         $notification.post(notice.title, notice.subtitle, notice.content);
@@ -275,5 +299,5 @@ function handleResponse() {
     }
 }
 
-handleResponse();
+handle();
 $done({});
