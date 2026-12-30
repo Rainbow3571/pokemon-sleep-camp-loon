@@ -272,7 +272,7 @@ function buildNotice(decoded, headers) {
     }
     skillSummary.sort(function (a, b) { return b.count - a.count; });
     var skillLine = skillSummary.length
-        ? "待结算技能：" + skillSummary.map(function (x) { return x.name + "×" + x.count; }).join(" · ")
+        ? "⚡ 待结算技能：" + skillSummary.map(function (x) { return x.name + "×" + x.count; }).join(" · ")
         : "";
 
     var perMon = [];
