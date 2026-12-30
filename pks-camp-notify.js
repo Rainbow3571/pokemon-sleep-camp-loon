@@ -273,20 +273,20 @@ function buildNotice(decoded, headers) {
     var detailLines = perMonLines.length ? perMonLines : dropLines;
 
     // sppick: 戴睡帽的皮卡丘（GO Plus+ 特别帮手）待领取产出，不是队伍宝可梦的主技能。
-    // 此处的 time 是服务器给这批产出记录的结算时刻，与技能发动无关，通知中不展示。
+    // 此处的 time 是下一次帮忙的服务器时刻（满级 Lv.20 间隔 3540 秒 = 59 分钟），与技能发动无关，通知中不展示。
     var sp = decoded.sppick || null;
     var spItems = (sp && sp.items) || [];
     if (sp && (spItems.length || sp.time)) {
         var subtitle = "特别帮手产出 " + spItems.length + " 项 · 营地 " + readyHelpers + " 只待领取";
         var lines = [];
-        if (spItems.length) lines.push("🎩 特别帮手：" + spItems.map(itemName).join(" · "));
+        if (spItems.length) lines.push("💤 特别帮手：" + spItems.map(itemName).join(" · "));
         if (detailLines.length) {
             if (lines.length) lines.push("");
             lines.push("🍎 营地待领取 · 树果 " + berryTotal + " · 食材 " + foodTotal);
             lines = lines.concat(detailLines);
         }
         return {
-            title: "🎩 睡帽皮卡丘",
+            title: "💤 睡帽皮卡丘",
             subtitle: subtitle,
             content: lines.join("\n"),
             signature: "plus|" + JSON.stringify(spItems) + "|" + JSON.stringify(detailLines)
@@ -296,7 +296,7 @@ function buildNotice(decoded, headers) {
     return {
         title: "🍎 营地当前产出",
         subtitle: dropSummary,
-        content: detailLines.concat(["", "🎩 睡帽皮卡丘：暂无产出"]).join("\n"),
+        content: detailLines.concat(["", "💤 睡帽皮卡丘：暂无产出"]).join("\n"),
         signature: "drop|" + JSON.stringify(detailLines)
     };
 }
