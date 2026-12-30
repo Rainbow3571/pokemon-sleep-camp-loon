@@ -2,11 +2,12 @@
 #!desc = 不点宝可梦查看营地树果、食材与技能结算（只读解密）
 #!author = CCCJ
 #!icon = https://raw.githubusercontent.com/Rainbow3571/pokemon-sleep-camp-loon/main/icon.png
-#!date = 2026-12-30 · v1.3.8
+#!date = 2026-12-30 · v1.3.9
 #!tag = 宝可梦睡眠,营地通知
 
-# 版本号：v1.3.8
+# 版本号：v1.3.9
 # 更新时间：2026-12-30
+# v1.3.9：图标更换为 Pokémon Sleep 官方 App 图标（512×512 PNG）
 # v1.3.8：插件更名为「萌绿岛观星台」
 # v1.3.7：作者改为 CCCJ
 # v1.3.6：移除无效的 #!version，版本号并入 #!date 以便 Loon 界面显示
