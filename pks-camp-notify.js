@@ -14,9 +14,11 @@ var PIDXNUM_KEY = "pks_camp_pidxnum_v1";
 var LAST_KEY = "pks_camp_signature_v1";
 var SEEN_KEY = "pks_camp_last_seen_v1";
 var SENT_KEY = "pks_camp_session_sent_v1";
-// 超过 5 分钟没有 pickup 活动视为离开过游戏/营地，下次进入算新会话，弹一次通知；
+// 新会话判定两条路径：
+// 1) 冷启动重新取 token（/auth/get-token 或 /auth/login）直接开启新会话；
+// 2) 兜底：超过 1 分钟没有 pickup 活动视为离开过营地，下次进入算新会话。
 // 同一会话内后续定时 pickup 全部静默，不再反复弹。
-var SESSION_GAP_MS = 5 * 60 * 1000;
+var SESSION_GAP_MS = 60 * 1000;
 
 var BERRIES = {
     "1": "柿仔果", "2": "苹野果", "3": "橙橙果", "4": "萄葡果",
@@ -339,7 +341,13 @@ function handle() {
         if (!body) return;
         if (url.indexOf("/auth/get-token") !== -1 || url.indexOf("/auth/login") !== -1) {
             var auth = decodeTokenResponse(body, headers);
-            if (auth && auth.token) $persistentStore.write(auth.token, TOKEN_KEY);
+            if (auth && auth.token) {
+                $persistentStore.write(auth.token, TOKEN_KEY);
+                // 冷启动重新取 token：视为新一次进游戏，允许再弹一次通知
+                $persistentStore.write("", SENT_KEY);
+                $persistentStore.write("", LAST_KEY);
+                $persistentStore.write(String(Date.now()), SEEN_KEY);
+            }
             if (auth && auth.sid) $persistentStore.write(String(auth.sid), SID_KEY);
             console.log("pks-camp-notify: auth token=" + (auth && auth.token ? "ok" : "missing") +
                 " sid=" + (auth && auth.sid ? "ok" : "missing"));
