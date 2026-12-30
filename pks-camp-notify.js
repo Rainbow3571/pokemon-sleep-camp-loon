@@ -258,8 +258,7 @@ function buildNotice(decoded, headers) {
     if (groups[0].length) dropLines.push("🍇 树果汇总：" + fmtGroup(groups[0]));
     var dropSummary = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
 
-    // 逐只明细：poklt 的键是每只宝可梦的 pid；UD.pokemon.upd 提供内部 num -> 物种名。
-    // 按每只待领取总量降序；每只内部按「树果 → 食材」分组，组内按数量降序，并合并同种物品。
+    // UD.pokemon.upd 提供内部 num -> 物种名（用于技能行的物种名）。
     var pidNumMap = updatePidNumMap(decoded);
 
     // lotif[pid].skill = 已排定待结算的主技能队列（每条含技能 id 与排定时刻）。
@@ -276,46 +275,8 @@ function buildNotice(decoded, headers) {
         ? "⚡ 待结算技能：" + skillSummary.map(function (x) { return x.name + "×" + x.count; }).join(" · ")
         : "";
 
-    var perMon = [];
-    var byNumDesc = function (a, b) { return b.num - a.num; };
-    for (var mp in poklt) {
-        if (!Object.prototype.hasOwnProperty.call(poklt, mp)) continue;
-        var monItems = (poklt[mp] && poklt[mp].items) || [];
-        if (!monItems.length) continue;
-        var merged = {};
-        var monTotal = 0;
-        for (var mi = 0; mi < monItems.length; mi++) {
-            var me = monItems[mi];
-            if (!me || !me.num) continue;
-            var mk = me.typ + ":" + me.item;
-            if (!merged[mk]) merged[mk] = { label: itemLabel(me), num: 0, typ: me.typ };
-            merged[mk].num += me.num;
-            monTotal += me.num;
-        }
-        var berries = [], foods = [], others = [];
-        for (var mk2 in merged) {
-            if (!Object.prototype.hasOwnProperty.call(merged, mk2)) continue;
-            if (merged[mk2].typ === 3) berries.push(merged[mk2]);
-            else if (merged[mk2].typ === 4) foods.push(merged[mk2]);
-            else others.push(merged[mk2]);
-        }
-        berries.sort(byNumDesc); foods.sort(byNumDesc); others.sort(byNumDesc);
-        var parts = berries.concat(others, foods);
-        if (!parts.length) continue;
-        perMon.push({
-            name: speciesName(pidNumMap[mp]) || "宝可梦",
-            total: monTotal,
-            text: parts.map(function (x) { return x.label + "×" + x.num; }).join(" · ")
-        });
-    }
-    perMon.sort(function (a, b) { return b.total - a.total; });
-    var perMonLines = [];
-    for (var pi = 0; pi < perMon.length; pi++) {
-        perMonLines.push("· " + perMon[pi].name + "：" + perMon[pi].text);
-    }
-
-    // 通知正文顺序：第一行待结算技能，第二行食材汇总，第三行树果汇总（均带图标），
-    // 其后为逐只明细，最后一行是睡帽皮卡丘。
+    // 通知正文只保留汇总：第一行待结算技能、第二行食材汇总、第三行树果汇总（均带图标），
+    // 末行是睡帽皮卡丘；逐只明细不再放入通知。
     var headLines = [];
     if (skillLine) headLines.push(skillLine);
     headLines = headLines.concat(dropLines);
@@ -327,10 +288,6 @@ function buildNotice(decoded, headers) {
     if (sp && (spItems.length || sp.time)) {
         var subtitle = "特别帮手产出 " + spItems.length + " 项 · 营地 " + readyHelpers + " 只待领取";
         var lines = headLines.slice();
-        if (perMonLines.length) {
-            if (lines.length) lines.push("");
-            lines = lines.concat(perMonLines);
-        }
         if (spItems.length) {
             if (lines.length) lines.push("");
             lines.push("💤 睡帽皮卡丘：" + spItems.map(itemName).join(" · "));
@@ -339,22 +296,18 @@ function buildNotice(decoded, headers) {
             title: "💤 睡帽皮卡丘",
             subtitle: subtitle,
             content: lines.join("\n"),
-            signature: "plus|" + JSON.stringify(headLines) + "|" + JSON.stringify(spItems) + "|" + JSON.stringify(perMonLines)
+            signature: "plus|" + JSON.stringify(headLines) + "|" + JSON.stringify(spItems)
         };
     }
     if (!readyHelpers) return null;
     var fallbackLines = headLines.slice();
-    if (perMonLines.length) {
-        if (fallbackLines.length) fallbackLines.push("");
-        fallbackLines = fallbackLines.concat(perMonLines);
-    }
     if (fallbackLines.length) fallbackLines.push("");
     fallbackLines.push("💤 睡帽皮卡丘：暂无产出");
     return {
         title: "🍎 营地当前产出",
         subtitle: dropSummary,
         content: fallbackLines.join("\n"),
-        signature: "drop|" + JSON.stringify(headLines) + "|" + JSON.stringify(perMonLines)
+        signature: "drop|" + JSON.stringify(headLines)
     };
 }
 
