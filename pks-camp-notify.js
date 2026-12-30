@@ -257,19 +257,24 @@ function buildNotice(decoded, headers) {
     }
     var dropSummary = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
 
-    // lotif[pid].skill = 已排定待结算的主技能队列（每条含技能 id 与排定时刻）。
-    // 按 pid 汇总条数附在逐只明细中；不展示排定时刻，也不把 poklt 产出标成「技能结算」。
-    var lotif = decoded.lotif || {};
-    var skillCountByPid = {};
-    for (var lp in lotif) {
-        if (!Object.prototype.hasOwnProperty.call(lotif, lp)) continue;
-        var skList = (lotif[lp] && lotif[lp].skill) || [];
-        if (skList.length) skillCountByPid[lp] = skList.length;
-    }
-
     // 逐只明细：poklt 的键是每只宝可梦的 pid；UD.pokemon.upd 提供内部 num -> 物种名。
     // 按每只待领取总量降序；每只内部按「树果 → 食材」分组，组内按数量降序，并合并同种物品。
     var pidNumMap = updatePidNumMap(decoded);
+
+    // lotif[pid].skill = 已排定待结算的主技能队列（每条含技能 id 与排定时刻）。
+    // 按 pid 汇总条数单独放在通知第一行；不展示排定时刻，也不把 poklt 产出标成「技能结算」。
+    var lotif = decoded.lotif || {};
+    var skillSummary = [];
+    for (var lp in lotif) {
+        if (!Object.prototype.hasOwnProperty.call(lotif, lp)) continue;
+        var skList = (lotif[lp] && lotif[lp].skill) || [];
+        if (skList.length) skillSummary.push({ name: speciesName(pidNumMap[lp]) || "宝可梦", count: skList.length });
+    }
+    skillSummary.sort(function (a, b) { return b.count - a.count; });
+    var skillLine = skillSummary.length
+        ? "待结算技能：" + skillSummary.map(function (x) { return x.name + "×" + x.count; }).join(" · ")
+        : "";
+
     var perMon = [];
     var byNumDesc = function (a, b) { return b.num - a.num; };
     for (var mp in poklt) {
@@ -297,31 +302,15 @@ function buildNotice(decoded, headers) {
         var parts = berries.concat(others, foods);
         if (!parts.length) continue;
         perMon.push({
-            pid: mp,
             name: speciesName(pidNumMap[mp]) || "宝可梦",
             total: monTotal,
-            skillCount: skillCountByPid[mp] || 0,
             text: parts.map(function (x) { return x.label + "×" + x.num; }).join(" · ")
         });
     }
     perMon.sort(function (a, b) { return b.total - a.total; });
     var perMonLines = [];
-    var coveredPids = {};
     for (var pi = 0; pi < perMon.length; pi++) {
-        var pm = perMon[pi];
-        coveredPids[pm.pid] = true;
-        perMonLines.push("· " + pm.name + "：" + pm.text +
-            (pm.skillCount ? " ｜ 待结算技能×" + pm.skillCount : ""));
-    }
-    // 只有待结算技能、当前暂无待领取产出的宝可梦，单独补一行
-    var skillOnly = [];
-    for (var spid in skillCountByPid) {
-        if (!Object.prototype.hasOwnProperty.call(skillCountByPid, spid) || coveredPids[spid]) continue;
-        skillOnly.push({ name: speciesName(pidNumMap[spid]) || "宝可梦", count: skillCountByPid[spid] });
-    }
-    skillOnly.sort(function (a, b) { return b.count - a.count; });
-    for (var si = 0; si < skillOnly.length; si++) {
-        perMonLines.push("· " + skillOnly[si].name + "：待结算技能×" + skillOnly[si].count);
+        perMonLines.push("· " + perMon[pi].name + "：" + perMon[pi].text);
     }
     var detailLines = perMonLines.length ? perMonLines : dropLines;
 
@@ -332,7 +321,11 @@ function buildNotice(decoded, headers) {
     if (sp && (spItems.length || sp.time)) {
         var subtitle = "特别帮手产出 " + spItems.length + " 项 · 营地 " + readyHelpers + " 只待领取";
         var lines = [];
-        if (spItems.length) lines.push("💤 特别帮手：" + spItems.map(itemName).join(" · "));
+        if (skillLine) lines.push(skillLine);
+        if (spItems.length) {
+            if (lines.length) lines.push("");
+            lines.push("💤 睡帽皮卡丘：" + spItems.map(itemName).join(" · "));
+        }
         if (detailLines.length) {
             if (lines.length) lines.push("");
             lines.push("🍎 营地待领取 · 树果 " + berryTotal + " · 食材 " + foodTotal);
@@ -342,15 +335,18 @@ function buildNotice(decoded, headers) {
             title: "💤 睡帽皮卡丘",
             subtitle: subtitle,
             content: lines.join("\n"),
-            signature: "plus|" + JSON.stringify(spItems) + "|" + JSON.stringify(detailLines)
+            signature: "plus|" + skillLine + "|" + JSON.stringify(spItems) + "|" + JSON.stringify(detailLines)
         };
     }
     if (!readyHelpers) return null;
+    var fallbackLines = [];
+    if (skillLine) fallbackLines.push(skillLine, "");
+    fallbackLines = fallbackLines.concat(detailLines, ["", "💤 睡帽皮卡丘：暂无产出"]);
     return {
         title: "🍎 营地当前产出",
         subtitle: dropSummary,
-        content: detailLines.concat(["", "💤 睡帽皮卡丘：暂无产出"]).join("\n"),
-        signature: "drop|" + JSON.stringify(detailLines)
+        content: fallbackLines.join("\n"),
+        signature: "drop|" + skillLine + "|" + JSON.stringify(detailLines)
     };
 }
 
