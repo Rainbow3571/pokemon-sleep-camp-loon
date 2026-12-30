@@ -8,6 +8,7 @@
 
 var TOKEN_KEY = "pks_camp_token_v1";
 var SID_KEY = "pks_camp_sid_v1";
+var PIDXNUM_KEY = "pks_camp_pidxnum_v1";
 var LAST_KEY = "pks_camp_signature_v1";
 
 var BERRIES = {
@@ -24,6 +25,30 @@ var FOODS = {
     "13": "放松可可", "14": "美味尾巴", "15": "萌绿大豆", "16": "萌绿玉米",
     "17": "醒脑咖啡豆", "18": "沉甸甸南瓜", "19": "嫩亮酪梨"
 };
+
+// 公开图鉴数据：游戏内部 num -> 简体中文物种名（不含任何昵称或私有数据）
+var SPECIES = {"1":"皮卡丘","2":"伊布","3":"小拉达","4":"喵喵","5":"皮丘","6":"妙蛙种子","7":"妙蛙草","8":"绿毛虫","9":"铁甲蛹","10":"巴大蝶","11":"胖丁","12":"杰尼龟","13":"卡咪龟","14":"小火龙","15":"Charmeleon","16":"呆呆兽","17":"小锯鳄","18":"Croconaw","19":"地鼠","20":"三地鼠","21":"胖可丁","22":"妙蛙花","23":"波克比","24":"小拳石","25":"隆隆石","26":"阿柏蛇","27":"Arbok","28":"卡拉卡拉","29":"火球鼠","30":"Quilava","31":"水箭龟","32":"卡蒂狗","33":"喷火龙","34":"拉达","35":"猴怪","36":"喇叭芽","37":"口呆花","38":"宝宝丁","39":"咩利羊","40":"树才怪","41":"可达鸭","42":"Slowbro","43":"嘟嘟","44":"鬼斯","45":"Haunter","46":"Marowak","47":"菊草叶","48":"Bayleef","49":"茸茸羊","50":"果然翁","51":"溶食兽","52":"Swalot","53":"青绵鸟","54":"Wynaut","55":"盆才怪","56":"不良蛙","57":"毒骷蛙","58":"雷丘","59":"猫老大","60":"Golduck","61":"Primeape","62":"Arcanine","63":"大食花","64":"隆隆岩","65":"小磁怪","66":"Magneton","67":"嘟嘟利","68":"耿鬼","69":"袋兽","70":"凯罗斯","71":"百变怪","72":"Vaporeon","73":"雷伊布","74":"火伊布","78":"大竺葵","79":"火暴兽","80":"大力鳄","81":"波克基古","82":"电龙","83":"Espeon","84":"月亮伊布","85":"Slowking","86":"赫拉克罗斯","87":"幼基拉斯","88":"Pupitar","89":"班基拉斯","90":"叶伊布","91":"阿勃梭鲁","92":"仙子伊布","93":"Togekiss","94":"懒人獭","95":"Vigoroth","96":"请假王","97":"自爆磁怪","98":"冰伊布","99":"Altaria","100":"利欧路","101":"路卡利欧","102":"海豹球","103":"海魔狮","104":"帝牙海狮","105":"戴鲁比","106":"Houndoom","107":"勾魂眼","109":"Mime Jr.","110":"魔墙人偶","111":"Cleffa","112":"皮皮","113":"Clefable","9001":"皮卡丘","114":"怨影娃娃","115":"Banette","116":"大岩蛇","117":"Steelix","118":"信使鸟","119":"雪笠怪","120":"Abomasnow","9002":"皮卡丘","121":"迷你龙","122":"Dragonair","123":"快龙","124":"拉鲁拉丝","125":"Kirlia","126":"沙奈朵","127":"艾路雷朵","128":"童偶熊","129":"穿着熊","130":"咚咚鼠","131":"雷公","132":"花疗环环","133":"六尾","134":"Ninetales","135":"炎帝","136":"古月鸟","137":"新叶喵","138":"蒂蕾喵","139":"魔幻假面喵","140":"呆火鳄","141":"炙烫鳄","142":"骨纹巨声鳄","143":"润水鸭","144":"涌跃鸭","145":"狂欢浪舞鸭","146":"乌波","147":"沼王","148":"水君","149":"强颚鸡母虫","150":"Charjabug","151":"锹农炮虫","152":"小猫怪","153":"Luxio","154":"伦琴猫","155":"可可多拉","156":"Lairon","157":"波士可多拉","158":"飘飘球","159":"随风球","160":"谜拟丘","161":"狃拉","162":"玛狃拉","163":"布拨","164":"布土拨","165":"巴布土拨","7006":"六尾","7007":"Ninetales","9004":"伊布","166":"毛头小鹰","167":"勇士雄鹰","7054":"乌波","168":"土王","169":"食梦梦","170":"Musharna","171":"克雷色利亚","172":"达克莱伊","173":"小福蛋","174":"吉利蛋","175":"Blissey","176":"黑暗鸦","177":"乌鸦头头","178":"大嘴娃","179":"大葱鸭","180":"木守宫","181":"Grovyle","182":"蜥蜴王","183":"火稚鸡","184":"Combusken","185":"火焰鸡","186":"水跃鱼","187":"Marshtomp","188":"巨沼怪","189":"负电拍拍","190":"正电拍拍","191":"电音婴","192":"颤弦蝾螈","8001":"颤弦蝾螈","193":"天然雀","194":"Xatu","195":"南瓜精","196":"Gourgeist","9005":"伊布","197":"宝贝龙","198":"Shelgon","199":"Salamence","200":"大颚蚁","201":"Vibrava","202":"沙漠蜻蜓","203":"石居蟹","204":"岩殿居蟹","205":"花岩怪","206":"托戈德玛尔","207":"走鲸","208":"Cetitan","9006":"海豹球","209":"壶壶","210":"萌虻","211":"蝶结萌虻","212":"梦幻","213":"嗡蝠","214":"音波龙","215":"拉帝亚斯","216":"穿山鼠","217":"Sandslash","218":"宝宝暴龙","219":"怪颚龙","220":"老翁龙","221":"拉帝欧斯","222":"草苗龟","223":"树林龟","224":"Torterra","225":"小火焰猴","226":"猛火猴","227":"Infernape","228":"波加曼","229":"Prinplup","230":"Empoleon","231":"摔角鹰人","232":"小锻匠","233":"Tinkatuff","234":"巨锻匠","9007":"皮卡丘","235":"超梦","236":"哎呀球菇","237":"Amoonguss"};
+
+function speciesName(num) {
+    if (num == null) return null;
+    return SPECIES[String(num)] || null;
+}
+
+function updatePidNumMap(decoded) {
+    var upd = (decoded && decoded.UD && decoded.UD.pokemon && decoded.UD.pokemon.upd) || {};
+    var cached = parseJsonSafe($persistentStore.read(PIDXNUM_KEY)) || {};
+    var changed = false;
+    for (var pid in upd) {
+        if (!Object.prototype.hasOwnProperty.call(upd, pid)) continue;
+        var num = upd[pid] && upd[pid].num;
+        if (num != null && String(cached[pid]) !== String(num)) {
+            cached[pid] = String(num);
+            changed = true;
+        }
+    }
+    if (changed) $persistentStore.write(JSON.stringify(cached), PIDXNUM_KEY);
+    return cached;
+}
 
 function utf8Bytes(text) {
     var out = [];
@@ -224,6 +249,26 @@ function buildNotice(decoded, headers) {
     }
     var dropSummary = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
 
+    // 逐只明细：poklt 的键是每只宝可梦的 pid；UD.pokemon.upd 提供内部 num -> 物种名。
+    var pidNumMap = updatePidNumMap(decoded);
+    var perMonLines = [];
+    for (var mp in poklt) {
+        if (!Object.prototype.hasOwnProperty.call(poklt, mp)) continue;
+        var monItems = (poklt[mp] && poklt[mp].items) || [];
+        if (!monItems.length) continue;
+        var entries = [];
+        for (var mi = 0; mi < monItems.length; mi++) {
+            var me = monItems[mi];
+            if (!me || !me.num) continue;
+            entries.push({ label: itemLabel(me), num: me.num });
+        }
+        if (!entries.length) continue;
+        entries.sort(function (a, b) { return b.num - a.num; });
+        var spName = speciesName(pidNumMap[mp]);
+        perMonLines.push((spName || "宝可梦") + "：" + entries.map(function (x) { return x.label + "×" + x.num; }).join(" · "));
+    }
+    var detailLines = perMonLines.length ? perMonLines : dropLines;
+
     // sppick: server-provided skill settlement record with its marked time (not a prediction).
     var sp = decoded.sppick || null;
     var spItems = (sp && sp.items) || [];
@@ -231,21 +276,21 @@ function buildNotice(decoded, headers) {
         var when = sp.time ? "服务器时间 " + hhmm(sp.time) : "时间未知";
         var subtitle = "技能产出 " + spItems.length + " 项 · " + when;
         var lines = spItems.length ? ["⚡ 技能结算：" + spItems.map(itemName).join("、")] : ["⚡ 技能结算：产出待结算"];
-        if (dropLines.length) lines = lines.concat(dropLines);
         lines.push("🍎 当前待领取：" + dropSummary);
+        if (detailLines.length) lines = lines.concat(detailLines);
         return {
             title: "⚡ 技能结算",
             subtitle: subtitle,
             content: lines.join("\n"),
-            signature: "skill|" + JSON.stringify(sp) + "|" + JSON.stringify(agg)
+            signature: "skill|" + JSON.stringify(sp) + "|" + JSON.stringify(detailLines)
         };
     }
     if (!readyHelpers) return null;
     return {
         title: "🍎 营地当前产出",
         subtitle: dropSummary,
-        content: dropLines.concat(["⚡ 暂无技能结算"]).join("\n"),
-        signature: "drop|" + JSON.stringify(agg)
+        content: detailLines.concat(["⚡ 暂无技能结算"]).join("\n"),
+        signature: "drop|" + JSON.stringify(detailLines)
     };
 }
 
