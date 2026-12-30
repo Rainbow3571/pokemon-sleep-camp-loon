@@ -1,16 +1,17 @@
 #!name = Pokémon Sleep 营地当前产出
-#!desc = 不点宝可梦即可通过 iOS 通知查看营地当前已产出的树果、食材与待发动技能（只读解密）
+#!desc = 不点宝可梦即可通过 iOS 通知查看营地当前已产出的树果、食材与技能结算（只读解密）
 #!author = WorkBuddy
 #!icon = https://cdn.jsdelivr.net/gh/Rainbow3571/pokemon-sleep-camp-loon@f064e33d1cf5679c42d02392c16b3ad9b117dca1/icon.png
 #!tag = 宝可梦睡眠
 
 # 需要 Loon Build >= 988（$crypto.aes.decrypt / $utils.ungzip）
 # 仅解密服务器已下发的响应，不修改请求/响应，不上传任何账号数据
-# 装好后重启一次游戏，让 /auth/get-token 刷新凭据，再进营地即可收到通知
+# 独立运行即可：登录时由 /auth/get-token 或 /auth/login 缓存凭据，进营地后发出通知
 
 [MITM]
 hostname = %APPEND% api.sleep.pokemon.co.jp
 
 [Script]
-http-response ^https?://api\.sleep\.pokemon\.co\.jp/auth/get-token script-path=https://cdn.jsdelivr.net/gh/Rainbow3571/pokemon-sleep-camp-loon@8e3e7bf956ac43aaf4adf0094408440c4da552bb/pks-camp-notify.js, tag=pks-camp-token, requires-body=1, max-size=0, timeout=10
-http-response ^https?://api\.sleep\.pokemon\.co\.jp/api/support/pickup script-path=https://cdn.jsdelivr.net/gh/Rainbow3571/pokemon-sleep-camp-loon@8e3e7bf956ac43aaf4adf0094408440c4da552bb/pks-camp-notify.js, tag=pks-camp-pickup, requires-body=1, max-size=0, timeout=10
+http-response ^https?://api\.sleep\.pokemon\.co\.jp/auth/get-token script-path=https://cdn.jsdelivr.net/gh/Rainbow3571/pokemon-sleep-camp-loon@ddbc78042125e639859570f3bdfac2f3d645ac3a/pks-camp-notify.js, tag=pks-camp-token, requires-body=1, max-size=0, timeout=10
+http-response ^https?://api\.sleep\.pokemon\.co\.jp/auth/login script-path=https://cdn.jsdelivr.net/gh/Rainbow3571/pokemon-sleep-camp-loon@ddbc78042125e639859570f3bdfac2f3d645ac3a/pks-camp-notify.js, tag=pks-camp-login, requires-body=1, max-size=0, timeout=10
+http-response ^https?://api\.sleep\.pokemon\.co\.jp/api/support/pickup script-path=https://cdn.jsdelivr.net/gh/Rainbow3571/pokemon-sleep-camp-loon@ddbc78042125e639859570f3bdfac2f3d645ac3a/pks-camp-notify.js, tag=pks-camp-pickup, requires-body=1, max-size=0, timeout=10
