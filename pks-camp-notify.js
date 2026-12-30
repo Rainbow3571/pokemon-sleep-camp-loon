@@ -300,13 +300,11 @@ function buildNotice(decoded, headers) {
         };
     }
     if (!readyHelpers) return null;
-    var fallbackLines = headLines.slice();
-    if (fallbackLines.length) fallbackLines.push("");
-    fallbackLines.push("💤 睡帽皮卡丘：暂无产出");
+    // 没有睡帽皮卡丘（GO Plus+ 特别帮手）产出时不显示其末行。
     return {
         title: "🍎 营地当前产出",
         subtitle: dropSummary,
-        content: fallbackLines.join("\n"),
+        content: headLines.join("\n"),
         signature: "drop|" + JSON.stringify(headLines)
     };
 }
