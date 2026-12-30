@@ -256,7 +256,6 @@ function buildNotice(decoded, headers) {
     var dropLines = [];
     if (groups[1].length) dropLines.push("🥕 食材汇总：" + fmtGroup(groups[1]));
     if (groups[0].length) dropLines.push("🍇 树果汇总：" + fmtGroup(groups[0]));
-    var dropSummary = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
 
     // UD.pokemon.upd 提供内部 num -> 物种名（用于技能行的物种名）。
     var pidNumMap = updatePidNumMap(decoded);
@@ -276,7 +275,7 @@ function buildNotice(decoded, headers) {
         : "";
 
     // 通知正文只保留汇总：第一行待结算技能、第二行食材汇总、第三行树果汇总（均带图标），
-    // 末行是睡帽皮卡丘；逐只明细不再放入通知。
+    // 空一行后固定末行显示睡帽皮卡丘；逐只明细不再放入通知。
     var headLines = [];
     if (skillLine) headLines.push(skillLine);
     headLines = headLines.concat(dropLines);
@@ -285,27 +284,17 @@ function buildNotice(decoded, headers) {
     // 此处的 time 是下一次帮忙的服务器时刻（满级 Lv.20 间隔 3540 秒 = 59 分钟），与技能发动无关，通知中不展示。
     var sp = decoded.sppick || null;
     var spItems = (sp && sp.items) || [];
-    if (sp && (spItems.length || sp.time)) {
-        var subtitle = "特别帮手产出 " + spItems.length + " 项 · 营地 " + readyHelpers + " 只待领取";
-        var lines = headLines.slice();
-        if (spItems.length) {
-            if (lines.length) lines.push("");
-            lines.push("💤 睡帽皮卡丘：" + spItems.map(itemName).join(" · "));
-        }
-        return {
-            title: "💤 睡帽皮卡丘",
-            subtitle: subtitle,
-            content: lines.join("\n"),
-            signature: "plus|" + JSON.stringify(headLines) + "|" + JSON.stringify(spItems)
-        };
-    }
-    if (!readyHelpers) return null;
-    // 没有睡帽皮卡丘（GO Plus+ 特别帮手）产出时不显示其末行。
+    if (!readyHelpers && !spItems.length) return null;
+    var lines = headLines.slice();
+    if (lines.length) lines.push("");
+    lines.push(spItems.length
+        ? "💤 睡帽皮卡丘：" + spItems.map(itemName).join(" · ")
+        : "💤 睡帽皮卡丘：暂无产出");
     return {
-        title: "🍎 营地当前产出",
-        subtitle: dropSummary,
-        content: headLines.join("\n"),
-        signature: "drop|" + JSON.stringify(headLines)
+        title: "萌绿岛观星台",
+        subtitle: "",
+        content: lines.join("\n"),
+        signature: "camp|" + JSON.stringify(headLines) + "|" + JSON.stringify(spItems)
     };
 }
 
