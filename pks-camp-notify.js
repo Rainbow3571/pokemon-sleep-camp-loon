@@ -1,15 +1,22 @@
 "use strict";
 // Pokémon Sleep 营地当前产出 / Camp Pending Drops for Loon
 // 只读解密 api.sleep.pokemon.co.jp 的响应，不修改任何请求或响应，不上传数据。
-// poklt = 当前已产出待领取的树果/食材；sppick = 服务器给出的技能结算记录与标记时间。
+// poklt = 当前已产出待领取的树果/食材；
+// sppick = 特别收取（Pokémon GO Plus+ 附带的「戴睡帽的皮卡丘」特别帮手产出，
+//          不是队伍宝可梦的主技能；bRank 对应其亲密度等级，上限 20）。
 // 需要 Loon Build >= 988（$crypto.aes.decrypt / $utils.ungzip）。
 // 触发路由：/auth/get-token、/auth/login（缓存 token/sid）、
-// /api/support/pickup 请求侧（缓存请求体中的 sid）与响应侧（解密并发通知）。
+// /api/support/pickup 请求侧（缓存 sid + 会话判定）与响应侧（解密并发通知）。
 
 var TOKEN_KEY = "pks_camp_token_v1";
 var SID_KEY = "pks_camp_sid_v1";
 var PIDXNUM_KEY = "pks_camp_pidxnum_v1";
 var LAST_KEY = "pks_camp_signature_v1";
+var SEEN_KEY = "pks_camp_last_seen_v1";
+var SENT_KEY = "pks_camp_session_sent_v1";
+// 超过 5 分钟没有 pickup 活动视为离开过游戏/营地，下次进入算新会话，弹一次通知；
+// 同一会话内后续定时 pickup 全部静默，不再反复弹。
+var SESSION_GAP_MS = 5 * 60 * 1000;
 
 var BERRIES = {
     "1": "柿仔果", "2": "苹野果", "3": "橙橙果", "4": "萄葡果",
@@ -269,27 +276,27 @@ function buildNotice(decoded, headers) {
     }
     var detailLines = perMonLines.length ? perMonLines : dropLines;
 
-    // sppick: server-provided skill settlement record with its marked time (not a prediction).
+    // sppick: 戴睡帽的皮卡丘（GO Plus+ 特别帮手）待领取产出，不是队伍宝可梦的主技能。
     var sp = decoded.sppick || null;
     var spItems = (sp && sp.items) || [];
     if (sp && (spItems.length || sp.time)) {
         var when = sp.time ? "服务器时间 " + hhmm(sp.time) : "时间未知";
-        var subtitle = "技能产出 " + spItems.length + " 项 · " + when;
-        var lines = spItems.length ? ["⚡ 技能结算：" + spItems.map(itemName).join("、")] : ["⚡ 技能结算：产出待结算"];
+        var subtitle = "特别帮手产出 " + spItems.length + " 项 · " + when;
+        var lines = spItems.length ? ["🎩 睡帽皮卡丘：" + spItems.map(itemName).join("、")] : ["🎩 睡帽皮卡丘：产出待结算"];
         lines.push("🍎 当前待领取：" + dropSummary);
         if (detailLines.length) lines = lines.concat(detailLines);
         return {
-            title: "⚡ 技能结算",
+            title: "🎩 睡帽皮卡丘",
             subtitle: subtitle,
             content: lines.join("\n"),
-            signature: "skill|" + JSON.stringify(sp) + "|" + JSON.stringify(detailLines)
+            signature: "plus|" + JSON.stringify(sp) + "|" + JSON.stringify(detailLines)
         };
     }
     if (!readyHelpers) return null;
     return {
         title: "🍎 营地当前产出",
         subtitle: dropSummary,
-        content: detailLines.concat(["⚡ 暂无技能结算"]).join("\n"),
+        content: detailLines.concat(["🎩 暂无睡帽皮卡丘产出"]).join("\n"),
         signature: "drop|" + JSON.stringify(detailLines)
     };
 }
@@ -299,15 +306,30 @@ function parseJsonSafe(text) {
     try { return JSON.parse(text); } catch (e) { return null; }
 }
 
+// 每次看到 pickup 活动就刷新活跃时间；若距上次活动超过 SESSION_GAP_MS，
+// 视为一次新的进游戏/进营地，清除本会话已通知标记。
+function markActivity() {
+    var now = Date.now();
+    var lastSeen = parseInt($persistentStore.read(SEEN_KEY), 10) || 0;
+    var isNewSession = !lastSeen || (now - lastSeen > SESSION_GAP_MS);
+    if (isNewSession) {
+        $persistentStore.write("", SENT_KEY);
+        console.log("pks-camp-notify: new session");
+    }
+    $persistentStore.write(String(now), SEEN_KEY);
+    return isNewSession;
+}
+
 function handle() {
     try {
         var url = $request.url || "";
         // http-request 阶段 $response 为 undefined：此时把请求体里的 sid 持久化，
-        // 避免 http-response 阶段读不到 $request.body 导致解密失败。
+        // 避免 http-response 阶段读不到 $request.body 导致解密失败；并维护会话边界。
         if (!$response) {
             if (url.indexOf("/api/support/pickup") !== -1) {
                 var reqBody = parseJsonSafe($request.body);
                 if (reqBody && reqBody.sid) $persistentStore.write(String(reqBody.sid), SID_KEY);
+                markActivity();
                 console.log("pks-camp-notify: request sid=" + (reqBody && reqBody.sid ? "ok" : "missing"));
             }
             return;
@@ -324,6 +346,11 @@ function handle() {
             return;
         }
         if (url.indexOf("/api/support/pickup") === -1) return;
+        markActivity();
+        if ($persistentStore.read(SENT_KEY) === "1") {
+            console.log("pks-camp-notify: suppressed (already notified this session)");
+            return;
+        }
         var token = $persistentStore.read(TOKEN_KEY);
         var pickupReq = parseJsonSafe($request.body);
         var sid = (pickupReq && pickupReq.sid) || $persistentStore.read(SID_KEY);
@@ -338,6 +365,7 @@ function handle() {
         var last = parseJsonSafe($persistentStore.read(LAST_KEY));
         if (last && last.sig === notice.signature && Date.now() - last.at < 60000) return;
         $persistentStore.write(JSON.stringify({ sig: notice.signature, at: Date.now() }), LAST_KEY);
+        $persistentStore.write("1", SENT_KEY);
         $notification.post(notice.title, notice.subtitle, notice.content);
     } catch (e) {
         console.log("pks-camp-notify: " + (e && e.message ? e.message : String(e)));
