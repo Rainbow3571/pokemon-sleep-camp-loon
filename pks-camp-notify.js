@@ -1,9 +1,9 @@
 "use strict";
 // Pokémon Sleep 营地当前产出 / Camp Pending Drops for Loon
 // 只读解密 api.sleep.pokemon.co.jp 的响应，不修改任何请求或响应，不上传数据。
-// poklt = 当前已产出待领取的树果/食材；sppick = 待发动技能的产出与时间。
+// poklt = 当前已产出待领取的树果/食材；sppick = 服务器给出的技能结算记录与标记时间。
 // 需要 Loon Build >= 988（$crypto.aes.decrypt / $utils.ungzip）。
-// 触发路由：/auth/get-token（缓存 token）与 /api/support/pickup（发通知）。
+// 触发路由：/auth/get-token、/auth/login（缓存 token）与 /api/support/pickup（发通知）。
 
 var TOKEN_KEY = "pks_camp_token_v1";
 var LAST_KEY = "pks_camp_signature_v1";
@@ -188,7 +188,6 @@ function hhmm(epoch) {
 }
 
 function buildNotice(decoded, headers) {
-    var serverNow = parseInt(header(headers, "x-posl-s-time"), 10) || Math.floor(Date.now() / 1000);
     // poklt: items already produced and waiting to be tapped in camp.
     var poklt = decoded.poklt || {};
     var agg = {};
@@ -223,19 +222,17 @@ function buildNotice(decoded, headers) {
     }
     var dropSummary = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
 
-    // sppick: single pending main-skill event with fire time and skill rewards.
+    // sppick: server-provided skill settlement record with its marked time (not a prediction).
     var sp = decoded.sppick || null;
     var spItems = (sp && sp.items) || [];
     if (sp && (spItems.length || sp.time)) {
-        var mins = sp.time ? Math.round((sp.time - serverNow) / 60) : null;
-        var state = mins == null ? "时间未知" : (mins > 1 ? "约 " + mins + " 分钟后" : (mins < -1 ? "已就绪待领取" : "即将"));
-        var when = sp.time ? hhmm(sp.time) + "（" + state + "）" : state;
-        var title = mins != null && mins < -1 ? "⚡ 技能已就绪" : "⚡ 技能待发动";
+        var when = sp.time ? "服务器时间 " + hhmm(sp.time) : "时间未知";
         var subtitle = "技能产出 " + spItems.length + " 项 · " + when;
-        var lines = spItems.length ? [spItems.map(itemName).join("、")] : ["技能产出待结算"];
+        var lines = spItems.length ? ["⚡ 技能结算：" + spItems.map(itemName).join("、")] : ["⚡ 技能结算：产出待结算"];
+        if (dropLines.length) lines = lines.concat(dropLines);
         lines.push("🍎 当前待领取：" + dropSummary);
         return {
-            title: title,
+            title: "⚡ 技能结算",
             subtitle: subtitle,
             content: lines.join("\n"),
             signature: "skill|" + JSON.stringify(sp) + "|" + JSON.stringify(agg)
@@ -245,7 +242,7 @@ function buildNotice(decoded, headers) {
     return {
         title: "🍎 营地当前产出",
         subtitle: dropSummary,
-        content: dropLines.concat(["⚡ 暂无技能待发动"]).join("\n"),
+        content: dropLines.concat(["⚡ 暂无技能结算"]).join("\n"),
         signature: "drop|" + JSON.stringify(agg)
     };
 }
@@ -255,7 +252,7 @@ function handleResponse() {
         var url = $request.url || "";
         var headers = $response.headers || {};
         var body = JSON.parse($response.body);
-        if (url.indexOf("/auth/get-token") !== -1) {
+        if (url.indexOf("/auth/get-token") !== -1 || url.indexOf("/auth/login") !== -1) {
             var auth = decodeTokenResponse(body, headers);
             if (auth && auth.token) $persistentStore.write(auth.token, TOKEN_KEY);
             return;
