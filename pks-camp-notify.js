@@ -6,7 +6,7 @@
 //          不是队伍宝可梦的主技能；bRank 对应其亲密度等级，上限 20；
 //          time 为下一次帮忙的服务器时刻，满级间隔 3540 秒 = 59 分钟）。
 // 技能归属校准：pickup 响应中 lotif[pid].skill 是「已排定待结算」的主技能队列（含排定时刻），
-//          按 pid 汇总条数附在逐只明细中；/api/support/mainskill 才是实际结算接口（请求带 pid/times，
+//          按 pid 汇总条数单独放在通知第一行；/api/support/mainskill 才是实际结算接口（请求带 pid/times，
 //          响应 obits 给出新增物品），故不把 poklt 的产出逆向标成「技能结算」。
 // 需要 Loon Build >= 988（$crypto.aes.decrypt / $utils.ungzip）。
 // 触发路由：/auth/get-token、/auth/login（缓存 token/sid）、
@@ -243,18 +243,19 @@ function buildNotice(decoded, headers) {
             else if (e.typ === 4) foodTotal += e.num;
         }
     }
-    var groups = [[], []];
+    var groups = [[], []]; // [树果, 食材]
     for (var k in agg) {
         if (Object.prototype.hasOwnProperty.call(agg, k)) groups[agg[k].typ === 3 ? 0 : 1].push(agg[k]);
     }
     for (var g = 0; g < 2; g++) {
         groups[g].sort(function (a, b) { return b.num - a.num; });
     }
+    var fmtGroup = function (list) {
+        return list.map(function (x) { return x.label + "×" + x.num; }).join(" · ");
+    };
     var dropLines = [];
-    for (var g2 = 0; g2 < 2; g2++) {
-        if (!groups[g2].length) continue;
-        dropLines.push((g2 === 0 ? "🍇 " : "🥕 ") + groups[g2].map(function (x) { return x.label + "×" + x.num; }).join(" · "));
-    }
+    if (groups[1].length) dropLines.push("🥕 食材汇总：" + fmtGroup(groups[1]));
+    if (groups[0].length) dropLines.push("🍇 树果汇总：" + fmtGroup(groups[0]));
     var dropSummary = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
 
     // 逐只明细：poklt 的键是每只宝可梦的 pid；UD.pokemon.upd 提供内部 num -> 物种名。
@@ -312,7 +313,12 @@ function buildNotice(decoded, headers) {
     for (var pi = 0; pi < perMon.length; pi++) {
         perMonLines.push("· " + perMon[pi].name + "：" + perMon[pi].text);
     }
-    var detailLines = perMonLines.length ? perMonLines : dropLines;
+
+    // 通知正文顺序：第一行待结算技能，第二行食材汇总，第三行树果汇总（均带图标），
+    // 其后为逐只明细，最后一行是睡帽皮卡丘。
+    var headLines = [];
+    if (skillLine) headLines.push(skillLine);
+    headLines = headLines.concat(dropLines);
 
     // sppick: 戴睡帽的皮卡丘（GO Plus+ 特别帮手）待领取产出，不是队伍宝可梦的主技能。
     // 此处的 time 是下一次帮忙的服务器时刻（满级 Lv.20 间隔 3540 秒 = 59 分钟），与技能发动无关，通知中不展示。
@@ -320,12 +326,10 @@ function buildNotice(decoded, headers) {
     var spItems = (sp && sp.items) || [];
     if (sp && (spItems.length || sp.time)) {
         var subtitle = "特别帮手产出 " + spItems.length + " 项 · 营地 " + readyHelpers + " 只待领取";
-        var lines = [];
-        if (skillLine) lines.push(skillLine);
-        if (detailLines.length) {
+        var lines = headLines.slice();
+        if (perMonLines.length) {
             if (lines.length) lines.push("");
-            lines.push("🍎 营地待领取 · 树果 " + berryTotal + " · 食材 " + foodTotal);
-            lines = lines.concat(detailLines);
+            lines = lines.concat(perMonLines);
         }
         if (spItems.length) {
             if (lines.length) lines.push("");
@@ -335,18 +339,22 @@ function buildNotice(decoded, headers) {
             title: "💤 睡帽皮卡丘",
             subtitle: subtitle,
             content: lines.join("\n"),
-            signature: "plus|" + skillLine + "|" + JSON.stringify(spItems) + "|" + JSON.stringify(detailLines)
+            signature: "plus|" + JSON.stringify(headLines) + "|" + JSON.stringify(spItems) + "|" + JSON.stringify(perMonLines)
         };
     }
     if (!readyHelpers) return null;
-    var fallbackLines = [];
-    if (skillLine) fallbackLines.push(skillLine, "");
-    fallbackLines = fallbackLines.concat(detailLines, ["", "💤 睡帽皮卡丘：暂无产出"]);
+    var fallbackLines = headLines.slice();
+    if (perMonLines.length) {
+        if (fallbackLines.length) fallbackLines.push("");
+        fallbackLines = fallbackLines.concat(perMonLines);
+    }
+    if (fallbackLines.length) fallbackLines.push("");
+    fallbackLines.push("💤 睡帽皮卡丘：暂无产出");
     return {
         title: "🍎 营地当前产出",
         subtitle: dropSummary,
         content: fallbackLines.join("\n"),
-        signature: "drop|" + skillLine + "|" + JSON.stringify(detailLines)
+        signature: "drop|" + JSON.stringify(headLines) + "|" + JSON.stringify(perMonLines)
     };
 }
 
