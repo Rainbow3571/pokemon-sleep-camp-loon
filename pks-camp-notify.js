@@ -322,14 +322,14 @@ function buildNotice(decoded, headers) {
         var subtitle = "特别帮手产出 " + spItems.length + " 项 · 营地 " + readyHelpers + " 只待领取";
         var lines = [];
         if (skillLine) lines.push(skillLine);
-        if (spItems.length) {
-            if (lines.length) lines.push("");
-            lines.push("💤 睡帽皮卡丘：" + spItems.map(itemName).join(" · "));
-        }
         if (detailLines.length) {
             if (lines.length) lines.push("");
             lines.push("🍎 营地待领取 · 树果 " + berryTotal + " · 食材 " + foodTotal);
             lines = lines.concat(detailLines);
+        }
+        if (spItems.length) {
+            if (lines.length) lines.push("");
+            lines.push("💤 睡帽皮卡丘：" + spItems.map(itemName).join(" · "));
         }
         return {
             title: "💤 睡帽皮卡丘",
