@@ -1,14 +1,19 @@
 #!name = Pokémon Sleep 营地当前产出
-#!desc = v1.3.0 (2026-12-30) · 不点宝可梦查看营地树果、食材与技能结算（只读解密）
+#!desc = v1.3.1 (2026-12-30) · 不点宝可梦查看营地树果、食材与技能结算（只读解密）
 #!author = WorkBuddy
 #!icon = https://raw.githubusercontent.com/Rainbow3571/pokemon-sleep-camp-loon/main/icon.png
 #!tag = 宝可梦睡眠
 
-# 版本：v1.3.0 · 更新时间：2026-12-30
+# 版本：v1.3.1 · 更新时间：2026-12-30
+# v1.3.1：补充 Loon 自检清单；脚本逻辑不变
 # v1.3.0：新增 /auth/login 凭据入口（可独立运行）、中性技能结算文案、树果食材明细
+# 无需授权码、无需向作者发送 UUID：纯本地只读解密
 # 需要 Loon Build >= 988（$crypto.aes.decrypt / $utils.ungzip）
 # 仅解密服务器已下发的响应，不修改请求/响应，不上传任何账号数据
 # 使用固定 main 链接：后续更新后在 Loon 内刷新订阅即可，无需重新导入
+# 不弹通知自查：(1) MitM / 複寫 / 脚本 开关全开 (2) Loon CA 已安装且「启用信任」
+#   (3) Loon 通知与 iOS 系统通知均允许、未开勿扰或专注模式
+#   (4) 先启动 Loon 再打开游戏 (5) 仍无通知时重启游戏或手机，首次可清缓存重登一次
 
 [MITM]
 hostname = %APPEND% api.sleep.pokemon.co.jp
