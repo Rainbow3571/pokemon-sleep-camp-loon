@@ -2,11 +2,12 @@
 #!desc = 不点宝可梦查看营地树果、食材与技能结算（只读解密）
 #!author = CCCJ
 #!icon = https://raw.githubusercontent.com/Rainbow3571/pokemon-sleep-camp-loon/main/icon.png
-#!date = 2026-12-30 · v1.3.10
+#!date = 2026-12-30 · v1.4.0
 #!tag = 宝可梦睡眠,营地通知
 
-# 版本号：v1.3.10
+# 版本号：v1.4.0
 # 更新时间：2026-12-30
+# v1.4.0：新增 pickup 请求侧钩子缓存 sid、补齐 arceus.app MITM，修复须与其他插件同开才弹通知的问题
 # v1.3.10：图标更换为去除蓝色精灵球后的 1024×1024 版本
 # v1.3.9：图标更换为 Pokémon Sleep 官方 App 图标（512×512 PNG）
 # v1.3.8：插件更名为「萌绿岛观星台」
@@ -27,9 +28,10 @@
 #   (4) 先启动 Loon 再打开游戏 (5) 仍无通知时重启游戏或手机，首次可清缓存重登一次
 
 [MITM]
-hostname = %APPEND% api.sleep.pokemon.co.jp
+hostname = %APPEND% arceus.app,api.sleep.pokemon.co.jp
 
 [Script]
 http-response ^https?://api\.sleep\.pokemon\.co\.jp/auth/get-token script-path=https://raw.githubusercontent.com/Rainbow3571/pokemon-sleep-camp-loon/main/pks-camp-notify.js, tag=pks-camp-token, requires-body=1, max-size=0, timeout=10
 http-response ^https?://api\.sleep\.pokemon\.co\.jp/auth/login script-path=https://raw.githubusercontent.com/Rainbow3571/pokemon-sleep-camp-loon/main/pks-camp-notify.js, tag=pks-camp-login, requires-body=1, max-size=0, timeout=10
+http-request ^https?://api\.sleep\.pokemon\.co\.jp/api/support/pickup script-path=https://raw.githubusercontent.com/Rainbow3571/pokemon-sleep-camp-loon/main/pks-camp-notify.js, tag=pks-camp-pickup-req, requires-body=1, max-size=0, timeout=10
 http-response ^https?://api\.sleep\.pokemon\.co\.jp/api/support/pickup script-path=https://raw.githubusercontent.com/Rainbow3571/pokemon-sleep-camp-loon/main/pks-camp-notify.js, tag=pks-camp-pickup, requires-body=1, max-size=0, timeout=10
