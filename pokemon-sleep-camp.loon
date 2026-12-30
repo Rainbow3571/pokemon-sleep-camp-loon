@@ -1,13 +1,14 @@
-#!name = 营火观星台
+#!name = 萌绿之岛观星台
 #!desc = 不点宝可梦查看营地树果、食材与技能结算（只读解密）
 #!author = WorkBuddy
 #!icon = https://raw.githubusercontent.com/Rainbow3571/pokemon-sleep-camp-loon/main/icon.png
 #!date = 2026-12-30
-#!version = v1.3.4
+#!version = v1.3.5
 #!tag = 宝可梦睡眠,营地通知
 
-# 版本号：v1.3.4
+# 版本号：v1.3.5
 # 更新时间：2026-12-30
+# v1.3.5：插件定名「萌绿之岛观星台」
 # v1.3.4：插件定名「营火观星台」
 # v1.3.3：插件更名为「星夜拾果电报」，版本号移至版本日期下方，标题不再带版本号
 # v1.3.2：版本号与更新时间拆为独立行（#!date）
