@@ -1,13 +1,15 @@
-#!name = Pokémon Sleep 营地当前产出 v1.3.2
+#!name = 星夜拾果电报
 #!desc = 不点宝可梦查看营地树果、食材与技能结算（只读解密）
 #!author = WorkBuddy
 #!icon = https://raw.githubusercontent.com/Rainbow3571/pokemon-sleep-camp-loon/main/icon.png
 #!date = 2026-12-30
-#!tag = 宝可梦睡眠
+#!version = v1.3.3
+#!tag = 宝可梦睡眠,营地通知
 
-# 版本号：v1.3.2
+# 版本号：v1.3.3
 # 更新时间：2026-12-30
-# v1.3.2：版本号与更新时间拆为独立行（#!date）；脚本逻辑不变
+# v1.3.3：插件更名为「星夜拾果电报」，版本号移至版本日期下方，标题不再带版本号
+# v1.3.2：版本号与更新时间拆为独立行（#!date）
 # v1.3.1：补充 Loon 自检清单
 # v1.3.0：新增 /auth/login 凭据入口（可独立运行）、中性技能结算文案、树果食材明细
 # 无需授权码、无需向作者发送 UUID：纯本地只读解密
