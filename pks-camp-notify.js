@@ -3,7 +3,10 @@
 // 只读解密 api.sleep.pokemon.co.jp 的响应，不修改任何请求或响应，不上传数据。
 // poklt = 当前已产出待领取的树果/食材；
 // sppick = 特别收取（Pokémon GO Plus+ 附带的「戴睡帽的皮卡丘」特别帮手产出，
-//          不是队伍宝可梦的主技能；bRank 对应其亲密度等级，上限 20）。
+//          不是队伍宝可梦的主技能；bRank 对应其亲密度等级，上限 20；
+//          time 为下一次帮忙的服务器时刻，满级间隔 3540 秒 = 59 分钟）。
+// 技能归属校准：pickup 响应不含已发生的主技能归属明细（lotif.skill 为未来预测字段，
+//          UD.pokemon.upd.skifc 仅为累计次数），故不把任何产出归属到队伍宝可梦的主技能。
 // 需要 Loon Build >= 988（$crypto.aes.decrypt / $utils.ungzip）。
 // 触发路由：/auth/get-token、/auth/login（缓存 token/sid）、
 // /api/support/pickup 请求侧（缓存 sid + 会话判定）与响应侧（解密并发通知）。
@@ -253,22 +256,44 @@ function buildNotice(decoded, headers) {
     var dropSummary = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
 
     // 逐只明细：poklt 的键是每只宝可梦的 pid；UD.pokemon.upd 提供内部 num -> 物种名。
+    // 按每只待领取总量降序；每只内部按「树果 → 食材」分组，组内按数量降序，并合并同种物品。
     var pidNumMap = updatePidNumMap(decoded);
-    var perMonLines = [];
+    var perMon = [];
+    var byNumDesc = function (a, b) { return b.num - a.num; };
     for (var mp in poklt) {
         if (!Object.prototype.hasOwnProperty.call(poklt, mp)) continue;
         var monItems = (poklt[mp] && poklt[mp].items) || [];
         if (!monItems.length) continue;
-        var entries = [];
+        var merged = {};
+        var monTotal = 0;
         for (var mi = 0; mi < monItems.length; mi++) {
             var me = monItems[mi];
             if (!me || !me.num) continue;
-            entries.push({ label: itemLabel(me), num: me.num });
+            var mk = me.typ + ":" + me.item;
+            if (!merged[mk]) merged[mk] = { label: itemLabel(me), num: 0, typ: me.typ };
+            merged[mk].num += me.num;
+            monTotal += me.num;
         }
-        if (!entries.length) continue;
-        entries.sort(function (a, b) { return b.num - a.num; });
-        var spName = speciesName(pidNumMap[mp]);
-        perMonLines.push("· " + (spName || "宝可梦") + "：" + entries.map(function (x) { return x.label + "×" + x.num; }).join(" · "));
+        var berries = [], foods = [], others = [];
+        for (var mk2 in merged) {
+            if (!Object.prototype.hasOwnProperty.call(merged, mk2)) continue;
+            if (merged[mk2].typ === 3) berries.push(merged[mk2]);
+            else if (merged[mk2].typ === 4) foods.push(merged[mk2]);
+            else others.push(merged[mk2]);
+        }
+        berries.sort(byNumDesc); foods.sort(byNumDesc); others.sort(byNumDesc);
+        var parts = berries.concat(others, foods);
+        if (!parts.length) continue;
+        perMon.push({
+            name: speciesName(pidNumMap[mp]) || "宝可梦",
+            total: monTotal,
+            text: parts.map(function (x) { return x.label + "×" + x.num; }).join(" · ")
+        });
+    }
+    perMon.sort(function (a, b) { return b.total - a.total; });
+    var perMonLines = [];
+    for (var pi = 0; pi < perMon.length; pi++) {
+        perMonLines.push("· " + perMon[pi].name + "：" + perMon[pi].text);
     }
     var detailLines = perMonLines.length ? perMonLines : dropLines;
 
