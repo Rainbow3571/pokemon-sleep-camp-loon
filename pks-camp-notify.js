@@ -5,8 +5,9 @@
 // sppick = 特别收取（Pokémon GO Plus+ 附带的「戴睡帽的皮卡丘」特别帮手产出，
 //          不是队伍宝可梦的主技能；bRank 对应其亲密度等级，上限 20；
 //          time 为下一次帮忙的服务器时刻，满级间隔 3540 秒 = 59 分钟）。
-// 技能归属校准：pickup 响应不含已发生的主技能归属明细（lotif.skill 为未来预测字段，
-//          UD.pokemon.upd.skifc 仅为累计次数），故不把任何产出归属到队伍宝可梦的主技能。
+// 技能归属校准：pickup 响应中 lotif[pid].skill 是「已排定待结算」的主技能队列（含排定时刻），
+//          按 pid 汇总条数附在逐只明细中；/api/support/mainskill 才是实际结算接口（请求带 pid/times，
+//          响应 obits 给出新增物品），故不把 poklt 的产出逆向标成「技能结算」。
 // 需要 Loon Build >= 988（$crypto.aes.decrypt / $utils.ungzip）。
 // 触发路由：/auth/get-token、/auth/login（缓存 token/sid）、
 // /api/support/pickup 请求侧（缓存 sid + 会话判定）与响应侧（解密并发通知）。
@@ -35,7 +36,8 @@ var FOODS = {
     "5": "特选苹果", "6": "火辣香草", "7": "豆制肉", "8": "哞哞鲜奶",
     "9": "甜甜蜜", "10": "纯粹油", "11": "暖暖姜", "12": "好眠番茄",
     "13": "放松可可", "14": "美味尾巴", "15": "萌绿大豆", "16": "萌绿玉米",
-    "17": "醒脑咖啡豆", "18": "沉甸甸南瓜", "19": "嫩亮酪梨"
+    "17": "醒脑咖啡豆", "18": "沉甸甸南瓜", "19": "嫩亮酪梨",
+    "20": "一口坚果"
 };
 
 // 公开图鉴数据：游戏内部 num -> 简体中文物种名（不含任何昵称或私有数据）
@@ -255,6 +257,16 @@ function buildNotice(decoded, headers) {
     }
     var dropSummary = "树果 " + berryTotal + " · 食材 " + foodTotal + " · " + readyHelpers + " 只待领取";
 
+    // lotif[pid].skill = 已排定待结算的主技能队列（每条含技能 id 与排定时刻）。
+    // 按 pid 汇总条数附在逐只明细中；不展示排定时刻，也不把 poklt 产出标成「技能结算」。
+    var lotif = decoded.lotif || {};
+    var skillCountByPid = {};
+    for (var lp in lotif) {
+        if (!Object.prototype.hasOwnProperty.call(lotif, lp)) continue;
+        var skList = (lotif[lp] && lotif[lp].skill) || [];
+        if (skList.length) skillCountByPid[lp] = skList.length;
+    }
+
     // 逐只明细：poklt 的键是每只宝可梦的 pid；UD.pokemon.upd 提供内部 num -> 物种名。
     // 按每只待领取总量降序；每只内部按「树果 → 食材」分组，组内按数量降序，并合并同种物品。
     var pidNumMap = updatePidNumMap(decoded);
@@ -285,15 +297,31 @@ function buildNotice(decoded, headers) {
         var parts = berries.concat(others, foods);
         if (!parts.length) continue;
         perMon.push({
+            pid: mp,
             name: speciesName(pidNumMap[mp]) || "宝可梦",
             total: monTotal,
+            skillCount: skillCountByPid[mp] || 0,
             text: parts.map(function (x) { return x.label + "×" + x.num; }).join(" · ")
         });
     }
     perMon.sort(function (a, b) { return b.total - a.total; });
     var perMonLines = [];
+    var coveredPids = {};
     for (var pi = 0; pi < perMon.length; pi++) {
-        perMonLines.push("· " + perMon[pi].name + "：" + perMon[pi].text);
+        var pm = perMon[pi];
+        coveredPids[pm.pid] = true;
+        perMonLines.push("· " + pm.name + "：" + pm.text +
+            (pm.skillCount ? " ｜ 待结算技能×" + pm.skillCount : ""));
+    }
+    // 只有待结算技能、当前暂无待领取产出的宝可梦，单独补一行
+    var skillOnly = [];
+    for (var spid in skillCountByPid) {
+        if (!Object.prototype.hasOwnProperty.call(skillCountByPid, spid) || coveredPids[spid]) continue;
+        skillOnly.push({ name: speciesName(pidNumMap[spid]) || "宝可梦", count: skillCountByPid[spid] });
+    }
+    skillOnly.sort(function (a, b) { return b.count - a.count; });
+    for (var si = 0; si < skillOnly.length; si++) {
+        perMonLines.push("· " + skillOnly[si].name + "：待结算技能×" + skillOnly[si].count);
     }
     var detailLines = perMonLines.length ? perMonLines : dropLines;
 
